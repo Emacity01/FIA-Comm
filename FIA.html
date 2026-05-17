@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIA Technical Investigation Portal - Sprint Incident</title>
+    <style>
+        /* ===== RESET & GLOBAL ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', 'Consolas', monospace;
+            background: #000;
+            color: #00ff00;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ===== LOADING SCREEN ===== */
+        .loading-screen {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 1.5s ease-out;
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-text {
+            font-size: clamp(28px, 4vw, 48px);
+            margin: 30px 0;
+            border-right: 4px solid #00ff00;
+            white-space: nowrap;
+            overflow: hidden;
+            animation: blink-cursor 1s infinite;
+        }
+
+        @keyframes blink-cursor {
+            50% { border-color: transparent; }
+        }
+
+        /* ===== MAIN APP ===== */
+        .app {
+            display: none;
+            height: 100vh;
+            flex-direction: column;
+        }
+
+        .app.active {
+            display: flex !important;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            background: linear-gradient(90deg, #001a00, #003300);
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 4px solid #00ff00;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.4);
+            flex-shrink: 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .header-title {
+            font-size: clamp(24px, 2.5vw, 36px);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .clock {
+            font-size: clamp(24px, 2.8vw, 36px);
+            font-weight: bold;
+            text-align: right;
+            min-width: 200px;
+        }
+
+        /* ===== MAIN CONTENT ===== */
+        .main-content {
+            flex: 1;
+            padding: 60px 80px;
+            overflow: hidden;
+            position: relative;
+            background: radial-gradient(circle at 20% 20%, rgba(0, 30, 0, 0.8) 0%, #000 70%);
+        }
+
+        /* ===== DASHBOARD GRID ===== */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 40px;
+            height: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .dash-btn {
+            background: linear-gradient(145deg, rgba(0, 30, 0, 0.9), rgba(0, 50, 0, 0.7));
+            border: 3px solid #00ff00;
+            color: #00ff00;
+            font-size: clamp(22px, 2.5vw, 32px);
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 255, 0, 0.3);
+        }
+
+        .dash-btn:hover {
+            background: linear-gradient(145deg, rgba(0, 255, 0, 0.1), rgba(0, 100, 0, 0.8));
+            border-color: #00ff88;
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 20px 60px rgba(0, 255, 0, 0.6);
+        }
+
+        .dash-btn:active {
+            transform: translateY(-5px);
+        }
+
+        /* ===== CONTENT SECTIONS ===== */
+        .content-section {
+            display: none;
+            height: 100%;
+            opacity: 0;
+            transform: translateY(50px);
+            transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .content-section.active {
+            display: block !important;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ===== BACK BUTTON ===== */
+        .back-btn {
+            position: absolute;
+            top: 25px;
+            left: 40px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff00;
+            color: #00ff00;
+            padding: 12px 24px;
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s;
+            z-index: 20;
+        }
+
+        .back-btn:hover {
+            background: rgba(0, 255, 0, 0.2);
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+        }
+
+        /* ===== TELEMETRY ===== */
+        .telemetry-table {
+            width: 100%;
+            max-width: 900px;
+            margin: 40px auto;
+            border-collapse: collapse;
+            background: rgba(0, 25, 0, 0.8);
+            border: 3px solid #00ff00;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 255, 0, 0.2);
+        }
+
+        .telemetry-table th,
+        .telemetry-table td {
+            padding: 20px 25px;
+            text-align: left;
+            border-bottom: 1px solid rgba(0, 255, 0, 0.3);
+        }
+
+        .telemetry-table th {
+            background: rgba(0, 255, 0, 0.2);
+            text-transform: uppercase;
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+
+        .status-critical { color: #ff4444; font-weight: bold; }
+        .status-warning { color: #ffaa00; }
+
+        /* ===== WARNINGS ===== */
+        .warning {
+            color: #ff4444;
+            font-size: 2.5em;
+            text-align: center;
+            margin: 60px 0;
+            padding: 40px;
+            background: linear-gradient(45deg, rgba(50, 0, 0, 0.9), rgba(100, 0, 0, 0.7));
+            border: 4px solid #ff0000;
+            border-radius: 15px;
+            animation: pulse-warning 1.5s infinite;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        @keyframes pulse-warning {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.02); }
+        }
+
+        /* ===== ALERT CARD ===== */
+        .alert-card {
+            background: linear-gradient(145deg, #2a0000, #4d0000);
+            border: 5px solid #ff0000;
+            padding: 80px 60px;
+            margin: 60px auto;
+            max-width: 800px;
+            text-align: center;
+            border-radius: 20px;
+            box-shadow: 0 30px 80px rgba(255, 0, 0, 0.7);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .alert-card::before {
+            content: '⚠️ ALERT';
+            position: absolute;
+            top: -30px;
+            right: -30px;
+            font-size: 3em;
+            opacity: 0.3;
+            animation: rotate-slow 30s linear infinite;
+        }
+
+        @keyframes rotate-slow {
+            to { transform: rotate(360deg); }
+        }
+
+        .alert-title {
+            font-size: clamp(3em, 6vw, 5em);
+            color: #ff6666;
+            margin-bottom: 30px;
+            text-shadow: 0 0 30px #ff0000;
+            letter-spacing: 4px;
+        }
+
+        /* ===== TYPING EFFECT ===== */
+        .typing-container {
+            background: rgba(0, 0, 0, 0.9);
+            border: 3px solid #00ff88;
+            padding: 60px;
+            margin: 80px auto;
+            max-width: 900px;
+            font-size: clamp(1.4em, 2.5vw, 2em);
+            line-height: 1.6;
+            border-radius: 15px;
+            box-shadow: inset 0 0 40px rgba(0, 255, 136, 0.2);
+        }
+
+        .typing-text {
+            border-right: 4px solid #00ff88;
+            white-space: pre-wrap;
+            overflow: hidden;
+            animation: blink-cursor 0.8s infinite;
+            color: #ffaa44;
+            font-style: italic;
+        }
+
+        /* ===== CCTV ===== */
+        .cctv-frame {
+            width: 100%;
+            max-width: 800px;
+            height: 500px;
+            margin: 60px auto;
+            background: #111;
+            border: 6px solid #00ff00;
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 0 80px rgba(0,0,0,0.9), 0 0 60px rgba(0,255,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .glitch-text {
+            font-size: clamp(4em, 8vw, 7em);
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 0 0 20px #ff0000;
+            animation: glitch-effect 0.3s infinite;
+            position: relative;
+        }
+
+        .glitch-text span {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .glitch-text span:nth-child(1) { animation-delay: -0.1s; color: #ff0000; }
+        .glitch-text span:nth-child(2) { animation-delay: -0.05s; color: #00ff00; transform: translate(2px, 2px); }
+
+        @keyframes glitch-effect {
+            0%, 100% { transform: translate(0); }
+            20% { transform: translate(-3px, 3px); }
+            40% { transform: translate(-3px, -3px); }
+            60% { transform: translate(3px, 3px); }
+            80% { transform: translate(3px, -3px); }
+        }
+
+        /* ===== EVIDENCE BOARD ===== */
+        .evidence-board {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            grid-template-rows: repeat(2, 1fr);
+            gap: 60px;
+            max-width: 1200px;
+            margin: 40px auto;
+            height: calc(100% - 120px);
+            position: relative;
+        }
+
+        .evidence-card {
+            background: linear-gradient(145deg, rgba(0, 25, 0, 0.9), rgba(0, 50, 0, 0.7));
+            border: 3px solid #ff4444;
+            padding: 40px 25px;
+            border-radius: 15px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 15px 50px rgba(255, 68, 68, 0.4);
+            transition: all 0.4s;
+            cursor: pointer;
+        }
+
+        .evidence-card:hover {
+            transform: translateY(-15px) scale(1.05);
+            box-shadow: 0 25px 70px rgba(255, 68, 68, 0.7);
+        }
+
+        .evidence-card strong {
+            display: block;
+            font-size: 1.4em;
+            margin-bottom: 15px;
+            color: #ff6666;
+        }
+
+        /* ===== MODAL ===== */
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+            backdrop-filter: blur(10px);
+        }
+
+        .modal.active {
+            display: flex !important;
+        }
+
+        .modal-content {
+            background: linear-gradient(145deg, #001100, #002200);
+            padding: 60px;
+            border: 4px solid #00ff00;
+            max-width: 95%;
+            max-height: 95%;
+            border-radius: 20px;
+            position: relative;
+            box-shadow: 0 0 100px rgba(0, 255, 0, 0.8);
+            overflow-y: auto;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 25px;
+            right: 30px;
+            font-size: 36px;
+            color: #ff4444;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        .modal-close:hover {
+            color: #ff6666;
+        }
+
+        /* ===== CHART CANVAS ===== */
+        #telemetryChart {
+            border: 3px solid #00ff00;
+            border-radius: 12px;
+            background: #000;
+            box-shadow: 0 20px 60px rgba(0, 255, 0, 0.3);
+        }
+
+        /* ===== ACTION BUTTONS ===== */
+        .action-btn {
+            background: linear-gradient(45deg, #00ff00, #00cc00);
+            color: #000;
+            border: none;
+            padding: 18px 36px;
+            font-family: inherit;
+            font-size: 18px;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s;
+            letter-spacing: 1px;
+            box-shadow: 0 8px 25px rgba(0, 255, 0, 0.4);
+            margin: 20px 10px;
+            display: inline-block;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0, 255, 0, 0.6);
+        }
+
+        .action-btn.warning {
+            background: linear-gradient(45deg, #ff4444, #cc3333);
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1200px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: repeat(6, 1fr);
+                gap: 30px;
+            }
+            
+            .main-content {
+                padding: 40px;
+            }
+        }
+
+        @media (max-height: 800px) {
+            .main-content {
+                padding: 30px 40px;
+            }
+        }
+
+        /* ===== SCANLINES OVERLAY ===== */
+        .app::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0,255,0,0.02) 2px,
+                    rgba(0,255,0,0.02) 4px
+                );
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        /* ===== HIDDEN ELEMENTS ===== */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <!-- LOADING SCREEN -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-text" id="loadingText"></div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div class="app" id="app">
+        <!-- HEADER -->
+        <header class="header">
+            <h1 class="header-title">FIA Technical Investigation Portal — Sprint Incident</h1>
+            <div class="clock" id="clock"></div>
+        </header>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+            <!-- DASHBOARD GRID -->
+            <div id="dashboard" class="dashboard-grid content-section active">
+                <button class="dash-btn" data-section="telemetry">
+                    <div>TELEMETRY</div>
+                    <div style="font-size:0.7em; opacity:0.8; margin-top:10px;">LOGS</div>
+                </button>
+                <button class="dash-btn" data-section="parcferme">
+                    <div>PARC FERME</div>
+                    <div style="font-size:0.7em; opacity:0.8; margin-top:10px;">RECORDS</div>
+                </button>
+                <button class="dash-btn" data-section="investigation">
+                    <div>TEAM</div>
+                    <div style="font-size:0.7em; opacity:0.8; margin-top:10px;">INVESTIGATION</div>
+                </button>
+                <button class="dash-btn" data-section="messages">
+                    <div>FIA</div>
+                    <div style="font-size:0.7em; opacity:0.8; margin-top:10px;">MESSAGES</div>
+                </button>
+                <button class="dash-btn" data-section="cctv">
+                    <div>CCTV</div>
+                    <div style="font-size:0.7em; opacity:0.8; margin-top:10px;">FOOTAGE</div>
+                </button>
+                <button class="dash-btn" data-section="evidence">
+                    <div>EVIDENCE</div>
+                    <div style="font-size:0.7em; opacity:0.8; margin-top:10px;">BOARD</div>
+                </button>
+            </div>
+
+            <!-- TELEMETRY SECTION -->
+            <div id="telemetry" class="content-section">
+                <button class="back-btn" onclick="showSection('dashboard')">← BACK TO DASHBOARD</button>
+                <h2 style="text-align:center; font-size:clamp(2.2em,4vw,3em); margin-bottom:60px; letter-spacing:3px;">REAL-TIME TELEMETRY EXTRACTION</h2>
+                <table class="telemetry-table">
+                    <thead>
+                        <tr>
+                            <th>DRIVER</th>
+                            <th>CAR #</th>
+                            <th>INCIDENT</th>
+                            <th>LAP</th>
+                            <th>STATUS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Charles Leclerc</td>
+                            <td>16</td>
+                            <td>Brake temp drop <strong>63%</strong></td>
+                            <td>9</td>
+                            <td><span class="status-critical">CRITICAL</span></td>
+                        </tr>
+                        <tr>
+                            <td>Max Verstappen</td>
+                            <td>1</td>
+                            <td>ERS Deployment Anomaly</td>
+                            <td>9</td>
+                            <td><span class="status-warning">WARNING</span></td>
+                        </tr>
+                        <tr>
+                            <td>Kimi Antonelli</td>
+                            <td>2</td>
+                            <td>Suspension Failure</td>
+                            <td>9</td>
+                            <td><span class="status-critical">CRITICAL</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div style="text-align:center; margin-top:60px;">
+                    <button class="action-btn" onclick="openTelemetryModal()">VIEW DETAILED TELEMETRY</button>
+                </div>
+            </div>
+
+            <!-- PARC FERME -->
+            <div id="parcferme" class="content-section">
+                <button class="back-btn" onclick="showSection('dashboard')">← BACK TO DASHBOARD</button>
+                <h2 style="text-align:center; font-size:clamp(2.2em,4vw,3em); margin-bottom:60px;">PARC FERME ACCESS LOGS</h2>
+                <div style="max-width:800px; margin:0 auto;">
+                    <div style="padding:35px; margin-bottom:25px; background:rgba(0,25,0,0.7); border:2px solid #00ff88; border-radius:12px; font-size:1.3em;">
+                        <strong style="color:#00ff88;">02:11</strong> Device Authentication <span style="color:#ffaa00">[Mercedes-AMG]</span>
+                    </div>
+                    <div style="padding:35px; margin-bottom:25px; background:rgba(50,0,0,0.7); border:2px solid #ff4444; border-radius:12px; font-size:1.3em;">
+                        <strong style="color:#ff4444;">02:12</strong> CCTV Signal Lost <span style="color:#ff6666">[Sector 3]</span>
+                    </div>
+                    <div style="padding:35px; margin-bottom:25px; background:rgba(0,25,0,0.7); border:2px solid #00ff88; border-radius:12px; font-size:1.3em;">
+                        <strong style="color:#00ff88;">02:14</strong> Corridor Access Denied <span style="color:#ffaa00">[FIA Officer]</span>
+                    </div>
+                    <div style="padding:35px; margin-bottom:25px; background:rgba(100,0,0,0.8); border:3px solid #ff0000; border-radius:12px; font-size:1.3em;">
+                        <strong style="color:#ff0000;">02:16</strong> Unauthorized Device Detected
+                    </div>
+                </div>
+                <div style="text-align:center; margin-top:60px;">
+                    <button class="action-btn warning" onclick="decryptLogs()">DECRYPT FULL LOGS</button>
+                    <div id="decryptWarning" class="warning hidden">*** SECURITY BREACH DETECTED ***</div>
+                </div>
+            </div>
+
+            <!-- TEAM INVESTIGATION -->
+            <div id="investigation" class="content-section">
+                <button class="back-btn" onclick="showSection('dashboard')">← BACK TO DASHBOARD</button>
+                <h2 style="text-align:center; font-size:clamp(2.2em,4vw,3em); margin-bottom:40px;">TEAM UNDER INVESTIGATION</h2>
+                <div class="alert-card">
+                    <div class="alert-title">MERCEDES-AMG PETRONAS</div>
+                    <div style="font-size:1.6em; margin-bottom:40px; opacity:0.9;">Formula One Team</div>
+                    <button class="action-btn warning" onclick="showInvestigationDetails()" style="padding:22px 45px; font-size:20px;">VIEW SUPPLIER TRAIL</button>
+                </div>
+                <div id="investigationDetails" class="hidden" style="max-width:900px; margin:60px auto 0; opacity:0; transform:translateY(30px); transition:all 0.8s;">
+                    <h3 style="text-align:center; color:#ffaa00; font-size:2.2em; margin-bottom:50px;">EVIDENCE CHAIN</h3>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:30px;">
+                        <div style="padding:30px; background:rgba(255,170,0,0.15); border-left:6px solid #ffaa00; border-radius:12px;">
+                            <strong style="color:#ffaa00; display:block; margin-bottom:15px;">Suspicious ERS Supplier</strong>
+                            Unverified component source
+                        </div>
+                        <div style="padding:30px; background:rgba(255,0,0,0.15); border-left:6px solid #ff0000; border-radius:12px;">
+                            <strong style="color:#ff0000; display:block; margin-bottom:15px;">Unlogged Modifications</strong>
+                            Parc fermé breach 02:13
+                        </div>
+                        <div style="padding:30px; background:rgba(255,170,0,0.15); border-left:6px solid #ffaa00; border-radius:12px;">
+                            <strong style="color:#ffaa00; display:block; margin-bottom:15px;">Officer Badge Clone</strong>
+                            RFID anomaly detected
+                        </div>
+                        <div style="padding:30px; background:rgba(255,0,0,0.15); border-left:6px solid #ff0000; border-radius:12px;">
+                            <strong style="color:#ff0000; display:block; margin-bottom:15px;">Brake Fluid Anomaly</strong>
+                            Chemical signature mismatch
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FIA MESSAGES -->
+            <div id="messages" class="content-section">
+                <button class="back-btn" onclick="showSection('dashboard')">← BACK TO DASHBOARD</button>
+                <h2 style="text-align:center; font-size:clamp(2.2em,4vw,3em); margin-bottom:40px;">FIA INTERNAL COMMUNICATIONS</h2>
+                <div class="typing-container">
+                    <div id="typingMessage" class="typing-text"></div>
+                </div>
+                <div style="text-align:center; margin-top:60px; color:#ffaa00; font-size:1.4em;">
+                    Last message from missing FIA officer • 02:17 AM
+                </div>
+            </div>
+
+            <!-- CCTV -->
+            <div id="cctv" class="content-section">
+                <button class="back-btn" onclick="showSection('dashboard')">← BACK TO DASHBOARD</button>
+                <h2 style="text-align:center; font-size:clamp(2.2em,4vw,3em); margin-bottom:40px;">CCTV FOOTAGE — SECTOR 3</h2>
+                <div class="cctv-frame">
+                    <div class="glitch-text" id="corruptedText">
+                        <span>CORRUPTED</span>
+                        <span>CORRUPTED</span>
+                    </div>
+                    <div class="glitch-text" id="corruptedSubtext" style="font-size:0.4em; position:absolute; bottom:50px; animation-delay:0.2s;">
+                        <span>FOOTAGE</span>
+                        <span>FOOTAGE</span>
+                    </div>
+                </div>
+                <div style="text-align:center; margin-top:60px;">
+                    <button class="action-btn warning" onclick="attemptRecovery()" style="padding:22px 45px; font-size:20px;">ATTEMPT RECOVERY</button>
+                </div>
+            </div>
+
+            <!-- EVIDENCE BOARD -->
+            <div id="evidence" class="content-section">
+                <button class="back-btn" onclick="showSection('dashboard')">← BACK TO DASHBOARD</button>
+                <h2 style="text-align:center; font-size:clamp(2.2em,4vw,3em); margin-bottom:40px;">INCIDENT CORRELATION BOARD</h2>
+                <div class="evidence-board">
+                    <div class="evidence-card">
+                        <strong>Leclerc<br>Brake Failure</strong>
+                        <div style="font-size:0.9em; opacity:0.8; margin-top:10px;">Lap 9 - 63% temp drop</div>
+                    </div>
+                    <div class="evidence-card">
+                        <strong>Mercedes-AMG</strong>
+                        <div style="font-size:0.9em; opacity:0.8; margin-top:10px;">ERS anomaly + parc fermé breach</div>
+                    </div>
+                    <div class="evidence-card">
+                        <strong>Missing Officer</strong>
+                        <div style="font-size:0.9em; opacity:0.8; margin-top:10px;">Badge cloned 02:13</div>
+                    </div>
+                    <div class="evidence-card">
+                        <strong>Parc Fermé</strong>
+                        <div style="font-size:0.9em; opacity:0.8; margin-top:10px;">Breach 02:12</div>
+                    </div>
+                    <div class="evidence-card">
+                        <strong>Verstappen</strong>
+                        <div style="font-size:0.9em; opacity:0.8; margin-top:10px;">ERS deployment spike</div>
+                    </div>
+                    <div class="evidence-card">
+                        <strong>Antonelli</strong>
+                        <div style="font-size:0.9em; opacity:0.8; margin-top:10px;">Suspension failure</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- TELEMETRY MODAL -->
+    <div id="telemetryModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal()">&times;</span>
+            <h2 style="text-align:center; margin-bottom:50px; font-size:2.5em;">LAP 9 TELEMETRY ANALYSIS</h2>
+            <canvas id="telemetryChart" width="1000" height="500"></canvas>
+            <div style="margin-top:50px; text-align:center; color:#ffaa00; font-size:1.5em;">
+                <strong>CRITICAL ALERT:</strong><br>
+                Brake temperature dropped <strong>63%</strong> in <strong>2.4 seconds</strong><br>
+                <span style="color:#00ff88; font-size:1.1em;">Simultaneous Mercedes ERS deployment anomaly detected</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== AUDIO SYSTEM =====
+        function playBeep(freq=800, duration=120, type='square') {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.frequency.value = freq;
+                osc.type = type;
+                gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration/1000);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + duration/1000);
+            } catch(e) {}
+        }
+
+        function playClick() { playBeep(900, 80); }
+        function playWarning() { 
+            playBeep(350, 400); 
+            setTimeout(() => playBeep(280, 400), 200); 
+        }
+        function playGlitch() { 
+            playBeep(1200, 60); 
+            setTimeout(() => playBeep(800, 60), 40); 
+            setTimeout(() => playBeep(1600, 60), 80); 
+        }
+
+        function startHum() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.frequency.value = 55;
+                osc.type = 'sine';
+                gain.gain.setValueAtTime(0.012, ctx.currentTime);
+                osc.start();
+            } catch(e) {}
+        }
+
+        // ===== CORE FUNCTIONS =====
+        function showSection(sectionId) {
+            // Hide all sections
+            document.querySelectorAll('.content-section').forEach(s => {
+                s.classList.remove('active');
+            });
+            
+            // Show target section
+            const target = document.getElementById(sectionId);
+            if (target) {
+                target.classList.add('active');
+            }
+            
+            // Special effects
+            if (sectionId === 'messages') typeMessage();
+            if (sectionId === 'investigation') playWarning();
+            if (sectionId === 'cctv') playGlitch();
+        }
+
+        function showDashboard() {
+            showSection('dashboard');
+        }
+
+        // ===== LOADING SEQUENCE =====
+        const loadingMessages = [
+            "Connecting to FIA Secure Servers...",
+            "Decrypting Telemetry Logs...",
+            "Emergency Mode Enabled"
+        ];
+        let loadIndex = 0;
+
+        function startLoading() {
+            const textEl = document.getElementById('loadingText');
+            const message = loadingMessages[loadIndex];
+            
+            let i = 0;
+            function type() {
+                if (i < message.length) {
+                    textEl.textContent = message.slice(0, i+1);
+                    playBeep(180 + i*25, 60);
+                    i++;
+                    setTimeout(type, 90);
+                } else {
+                    if (loadIndex < loadingMessages.length - 1) {
+                        setTimeout(() => {
+                            loadIndex++;
+                            startLoading();
+                        }, 1800);
+                    } else {
+                        // Transition to app
+                        setTimeout(() => {
+                            document.getElementById('loadingScreen').classList.add('hidden');
+                            setTimeout(() => {
+                                document.getElementById('app').classList.add('active');
+                                startHum();
+                                updateClock();
+                                initDashboard();
+                            }, 1200);
+                        }, 2200);
+                    }
+                }
+            }
+            type();
+        }
+
+        // ===== CLOCK =====
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = 
+                now.toLocaleTimeString('en-GB', {hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'});
+            setTimeout(updateClock, 1000);
+        }
+
+        // ===== DASHBOARD BUTTONS =====
+        function initDashboard() {
+            document.querySelectorAll('.dash-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    playClick();
+                    showSection(this.dataset.section);
+                });
+            });
+        }
+
+        // ===== TELEMETRY MODAL =====
+        function openTelemetryModal() {
+            playBeep(650, 200);
+            document.getElementById('telemetryModal').classList.add('active');
+            drawChart();
+        }
+
+        function closeModal() {
+            document.getElementById('telemetryModal').classList.remove('active');
+        }
+
+        function drawChart() {
+            const canvas = document.getElementById('telemetryChart');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Grid
+            ctx.strokeStyle = 'rgba(0,255,0,0.15)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.height; i += 50) {
+                ctx.beginPath();
+                ctx.moveTo(80, i);
+                ctx.lineTo(canvas.width-20, i);
+                ctx.stroke();
+            }
+            
+            // Brake temp line with crash
+            ctx.strokeStyle = '#ff4444';
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(80, 100);
+            
+            for (let x = 80; x < canvas.width-20; x += 3) {
+                const t = (x - 80) / (canvas.width - 100);
+                let y = 100 + Math.sin(t * Math.PI * 3) * 25;
+                if (t > 0.65) y += (t - 0.65) * 400; // Crash drop
+                ctx.lineTo(x, Math.max(120, Math.min(y, canvas.height-50)));
+            }
+            ctx.stroke();
+            
+            // Axes
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(75, 50);
+            ctx.lineTo(75, canvas.height-30);
+            ctx.lineTo(canvas.width-15, canvas.height-30);
+            ctx.stroke();
+        }
+
+        // ===== SPECIAL INTERACTIONS =====
+        function decryptLogs() {
+            playWarning();
+            const warning = document.getElementById('decryptWarning');
+            warning.classList.remove('hidden');
+            setTimeout(() => warning.classList.add('hidden'), 5000);
+        }
+
+        function showInvestigationDetails() {
+            playWarning();
+            const details = document.getElementById('investigationDetails');
+            details.style.opacity = '1';
+            details.style.transform = 'translateY(0)';
+            details.classList.remove('hidden');
+        }
+
+        function attemptRecovery() {
+            playGlitch();
+            const mainText = document.getElementById('corruptedText');
+            const subText = document.getElementById('corruptedSubtext');
+            
+            mainText.innerHTML = '<span>RECOVERY</span><span>RECOVERY</span>';
+            subText.innerHTML = '<span>FAILED</span><span>FAILED</span>';
+            mainText.style.color = '#ffaa00';
+            subText.style.color = '#ffaa00';
+        }
+
+        function typeMessage() {
+            const message = `"They told me it was just data calibration… I think this is bigger than that."`;
+            const el = document.getElementById('typingMessage');
+            el.textContent = '';
+            el.style.width = '0';
+            
+            let i = 0;
+            function typeChar() {
+                if (i < message.length) {
+                    el.textContent += message[i];
+                    el.style.width = (i / message.length * 100) + '%';
+                    playBeep(220 + i*15, 80, 'sine');
+                    i++;
+                    setTimeout(typeChar, 110);
+                }
+            }
+            typeChar();
+        }
+
+        // ===== EVENT LISTENERS =====
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(startLoading, 800);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+            if (e.key === 'Home') showDashboard();
+        });
+
+        // Prevent scrolling
+        document.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+        document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    </script>
+</body>
+</html>
